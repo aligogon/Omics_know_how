@@ -307,6 +307,14 @@ There are three clear signs that you should adjust test.keepX:
 - Your biological goal requires a specific size
 - It is taking too long to run
 
+In order to save computational time for the tutorial, we can save RDS object in disk:
+
+```{r}
+saveRDS(tune.TCGA, file = "./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
+# Next time, just load it in 1 second:
+# tune.TCGA <- readRDS("./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
+```
+
 The number of features to select on each component is returned in tune.TCGA$choice.keepX.
 
 ```{r}
@@ -325,4 +333,125 @@ list.keepX
         - If your proteomics or clinical table only has 40 variables, you obviously cannot test 50 or 100—you would use something like c(5, 10, 15, 20).
 
 
+### Final Model
+The final DIABLO model is run as:
+
+```{r}
+#| label: Final DIABLO Model
+final.diablo.model = block.splsda(X = data, Y = Y, ncomp = ncomp, 
+                          keepX = list.keepX, design = design)
+```
+The warning message informs us that the outcome y has been included automatically in the design, so that the covariance between each block’s component and the outcome is maximised, as shown in the final design output.
+
+
+```{r}
+#| label: design matrix for the final model
+final.diablo.model$design 
+```
+The selected variables can be extracted with the function selectVar(), for example in the mRNA block, as seen below. Note that the stability of selected variables can be extracted from the output of the perf() function.
+
+
+```{r}
+#| label: Variable extraction
+selectVar(final.diablo.model, block = 'mRNA', comp = 1)$mRNA$name 
+
+```
+If we wanna check for example the protein block: 
+```{r}
+#| label: Variable extraction
+selectVar(final.diablo.model, block = 'proteomics', comp = 1)$proteomics$name 
+
+```
+
+## PLOTS
+
+### Sample Plots
+plotDIABLO() is a diagnostic plot to check whether the correlation between components from each data set has been maximised as specified in the design matrix. We specify which dimension to be assessed with the ncomp argument.
+
+For the 1st component:
+
+```{r}
+#| label: plotDIABLO
+plotDiablo(final.diablo.model, ncomp = 1)
+
+```
+*PLOT DESCRIPTION*
+In plotDIABLO() every dot is a patient (sample), colored by their breast cancer subtype. 
+The plot is a 3×3 grid split into three parts:
+- The Diagonal: Just the labels of the three omics (miRNA, mRNA, proteomics).
+- The Upper-Right (Scatter plots): Compares the same patients across two omics at a time for that specific component. For example, the top-middle plot puts each patient's mRNA score on the X-axis and their miRNA score on the Y-axis. The colored circles are 95% confidence ellipses showing where each subtype sits.
+- The Lower-Left (Big numbers): The Pearson correlation between each pair of omics for that component. The closer to 1.0, the more those two omics agree on how to score the patients.
+
+*Analysis*
+- *Agreement between omics*: As can be seen in the plot, the first components from each data set are highly correlated to each other (indicated by the large numbers in the bottom left, 0.71 - 0.89). Even though we set design = 0.1 to prioritize prediction, the three omics naturally tell the exact same biological story on Component 1.
+
+- *Subtype separation*: The colours and ellipses related to the sample subtypes indicate the discriminative power of each component to separate the different tumour subtypes. For the first component, the centroids of each subtype are distinct but there is a moderate amount of overlap between each sample group in their confidence ellipses.
+
+- *Takeaway*:  Component 1's main job is separating Basal from LumA (which it does almost completely), while leaving Her2 overlapping in between them
+
+For the 2nd component: 
+```{r}
+#| label: plotDIABLO 2nd component
+plotDiablo(final.diablo.model, ncomp = 2)
+
+```
+This time, numbers go from 0.3 - 0.49, we can see Bsal and lumA groups highly overlaped.
+
+For the 3rd component: 
+```{r}
+#| label: plotDIABLO 3rd component
+plotDiablo(final.diablo.model, ncomp = 3)
+
+```
+For the 3rd one we get higher values again, but the 3 groups are completelly overlaped this time. 
+
+
+The sample plot with the plotIndiv() function projects each sample into the space spanned by the components of each block (Figure 4). Clustering of the samples can be better assessed with this plot. It seems that the quality of clustering of the mRNA data is the highest with the miRNA clustering quality being the lowest. This suggests that the mRNA is likely to hold more discriminative power within the model.
+
+
+```{r}
+#| label: PlotIndiv
+plotIndiv(final.diablo.model, ind.names = FALSE, legend = TRUE, 
+          title = 'DIABLO Sample Plots')
+```
+In the arrow plot below (Figure), the start of the arrow indicates the centroid between all data sets for a given sample and the tips of the arrows indicate the location of that sample in each block. Such graphics highlight the agreement between all data sets at the sample level. While somewhat difficult to interpret, even qualitatively, Figure 5 shows that the agreement within the LumA group seems to be the highest and lowest in the Her2 group.
+
+
+```{r}
+#| label: plotArrow
+plotArrow(final.diablo.model, ind.names = FALSE, legend = TRUE, 
+          title = 'DIABLO')
+```
+
+### Variable Plots
+Several graphical outputs are available to visualise and mine the associations between the selected variables.
+
+The best starting point to evaluate the correlation structure between variables is with the correlation circle plot, depicted in Figure 6. A majority of the miRNA variables are positively correlated with the first component while the mRNA variables seem to separate along this dimension. These first two components correlate highly with the selected variables from the proteomics dataset. From this, the correlation of each selected feature from all three datasets can be evaluated based on their proximity. 
+
+```{r}
+#| label: plotVar
+plotVar(final.diablo.model, var.names = FALSE, 
+        style = 'graphics', legend = TRUE,
+        pch = c(16, 17, 15), cex = c(2,2,2), 
+        col = c('darkorchid', 'brown1', 'lightgreen'))
+```
+
+The circos plot is exclusive to integrative frameworks and represents the correlations between variables of different types, represented on the side quadrants. From Figure 7, it seems that the miRNA variables are almost entirely negatively correlated with the other two dataframes. The proteomics features are the opposite, such that they display primarily positive correlations while the mRNA variables are more mixed. Note that these correlations are above a value of 0.7 (cutoff = 0.7). All the interpretations made above are only relevant for features with very strong correlations.
+
+
+```{r}
+#| label: circosPlot
+circosPlot(final.diablo.model, cutoff = 0.7, line = TRUE,
+           color.blocks= c('darkorchid', 'brown1', 'lightgreen'),
+           color.cor = c("chocolate3","grey20"), size.labels = 1.5)
+```
+Another visualisation of the correlations between the different types of variables is the relevance network, which is also built on the similarity matrix (as is the circos plot). Each colour represents a type of variable. Figure 8 shows this network which has a lower cutoff an Figure 7 (cutoff = 0.4). Two distinct clusters can be observed, though due to the density of the plot the relationships within the cluster are hard to determine. The interactive version of this plot would be useful here.
+
+
+```{r}
+#| label: network
+network(final.diablo.model, blocks = c(1,2,3),
+        color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
+```
+The network can be saved in a .gml format to be input into the software Cytoscape, using the R package igraph. An example is shown directly below.
 
