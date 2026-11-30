@@ -395,7 +395,10 @@ For the 2nd component:
 plotDiablo(final.diablo.model, ncomp = 2)
 
 ```
-This time, numbers go from 0.3 - 0.49, we can see Bsal and lumA groups highly overlaped.
+*Analysis*
+- *Agreement between omics*:This time, numbers go from 0.3 - 0.49. There is a drop in correlation. 
+- *Subtype separation*: Basal (blue) and LumA (grey) are now sitting completely on top of each other, while Her2 (orange) is pulled sharply away to the top-right—especially in mRNA vs. proteomics.
+- *Takeaway*: Component 2's specific job is to isolate Her2 from the other two subtypes. Because Basal and LumA form one big round clump together (no diagonal line), the overall linear correlation number drops. That is totally fine—remember, you set design = 0.1 so DIABLO would prioritize separating the groups over forcing high correlations.
 
 For the 3rd component: 
 ```{r}
@@ -403,8 +406,11 @@ For the 3rd component:
 plotDiablo(final.diablo.model, ncomp = 3)
 
 ```
+*Analysis*
 For the 3rd one we get higher values again, but the 3 groups are completelly overlaped this time. 
-
+- Why did the correlations jump back up? When you add a 3rd component to a 3-group problem, Components 1 and 2 have already done the main classification work (Component 1 separated Basal vs. LumA; Component 2 separated Her2).
+- What to check on your Component 3 plot: Look at the colored ellipses in your 3rd plot. You will likely see all three subtypes heavily overlapping with each other, even though the dots form a nice diagonal line (0.57–0.79).
+- *Takeaway*: A high correlation with overlapping ellipses means Component 3 is capturing a shared biological signal across all three omics (for example, general patient variation, immune infiltration, or proliferation) that isn't strongly tied to separating the 3 cancer subtypes anymore. This is another great visual confirmation of why ncomp = 2 is usually the cleanest choice for 3 groups.
 
 The sample plot with the plotIndiv() function projects each sample into the space spanned by the components of each block (Figure 4). Clustering of the samples can be better assessed with this plot. It seems that the quality of clustering of the mRNA data is the highest with the miRNA clustering quality being the lowest. This suggests that the mRNA is likely to hold more discriminative power within the model.
 
