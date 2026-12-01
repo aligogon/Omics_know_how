@@ -366,6 +366,7 @@ selectVar(final.diablo.model, block = 'proteomics', comp = 1)$proteomics$name
 ## PLOTS
 
 ### Sample Plots
+#### DIABLO PLOT
 plotDIABLO() is a diagnostic plot to check whether the correlation between components from each data set has been maximised as specified in the design matrix. We specify which dimension to be assessed with the ncomp argument.
 
 For the 1st component:
@@ -412,52 +413,156 @@ For the 3rd one we get higher values again, but the 3 groups are completelly ove
 - What to check on your Component 3 plot: Look at the colored ellipses in your 3rd plot. You will likely see all three subtypes heavily overlapping with each other, even though the dots form a nice diagonal line (0.57–0.79).
 - *Takeaway*: A high correlation with overlapping ellipses means Component 3 is capturing a shared biological signal across all three omics (for example, general patient variation, immune infiltration, or proliferation) that isn't strongly tied to separating the 3 cancer subtypes anymore. This is another great visual confirmation of why ncomp = 2 is usually the cleanest choice for 3 groups.
 
-The sample plot with the plotIndiv() function projects each sample into the space spanned by the components of each block (Figure 4). Clustering of the samples can be better assessed with this plot. It seems that the quality of clustering of the mRNA data is the highest with the miRNA clustering quality being the lowest. This suggests that the mRNA is likely to hold more discriminative power within the model.
-
+#### INDIV PLOT
+The sample plot with the plotIndiv() function projects each sample into the space spanned by the components of each block. Clustering of the samples can be better assessed with this plot. By default, this plot will show only the 1st and 2nd component (on X and Y axis). If we wanted to check others, we could add the comp argument.
 
 ```{r}
 #| label: PlotIndiv
 plotIndiv(final.diablo.model, ind.names = FALSE, legend = TRUE, 
           title = 'DIABLO Sample Plots')
-```
-In the arrow plot below (Figure), the start of the arrow indicates the centroid between all data sets for a given sample and the tips of the arrows indicate the location of that sample in each block. Such graphics highlight the agreement between all data sets at the sample level. While somewhat difficult to interpret, even qualitatively, Figure 5 shows that the agreement within the LumA group seems to be the highest and lowest in the Her2 group.
 
+# example of the comp argument
+#plotIndiv(final.diablo.model, comp = c(2, 3), ind.names = FALSE, legend = TRUE)
+```
+*Analysis*
+It seems that the quality of clustering of the mRNA data is the highest with the miRNA clustering quality being the lowest. This suggests that the mRNA is likely to hold more discriminative power within the model.
+- *Block: mRNA (Strongest separation)*: The three subtypes form three very clean, distinct clusters—Basal on the left, Her2 at the top, and LumA on the right—with very little overlap.
+- *Block: proteomics (Very strong separation)*: Basal (bottom-left) and LumA (bottom-right) are packed into tight, separate clusters, while Her2 is pulled sharply upward (reaching up to 6 on variate 2), with only a few Her2 samples dipping down near the other two groups.
+- *Block: miRNA (Good, but noisier)*: It shows the exact same layout (Basal left, Her2 top, LumA right), confirming that miRNA agrees with mRNA and proteomics. However, the clouds are more spread out and overlap more in the center, meaning miRNA on its own is slightly less discriminative than mRNA or proteomics.
+
+Overall, this is a very strong result: all three omics agree on the same three-cluster structure, and combining variate 1 + variate 2 cleanly separates all three breast cancer subtypes
+
+#### ARROW PLOT 
+In plotIndiv(), you had 3 separate maps (one for miRNA, one for mRNA, one for proteomics). plotArrow() stacks all 3 maps on top of each other into a single plot so you can see whether the three omics agree on where each individual patient belongs.
+
+For every single patient, the plot draws:
+
+- The * (centroid): The patient's average position across all three omics.
+- Three arrows starting from that *: Each arrow points to where a specific omic places that exact same patient (o = miRNA, Δ = mRNA, + = proteomics).
 
 ```{r}
 #| label: plotArrow
 plotArrow(final.diablo.model, ind.names = FALSE, legend = TRUE, 
           title = 'DIABLO')
 ```
+*Analysis*
+- Short arrows = High agreement. All three omics place that patient in roughly the same spot.
+- Long arrows = Disagreement. One or more omics place that patient far away from the others (meaning that omic tells a different story for that specific patient).
+Such graphics highlight the agreement between all data sets at the sample level. While somewhat difficult to interpret, even qualitatively, it shows that the agreement within the LumA group seems to be the highest and lowest in the Her2 group.
+- The 3-cluster structure still holds: Just like in plotIndiv(), Basal (blue) stays in the bottom-left, Her2 (orange) sits at the top, and LumA (grey) sits in the bottom-right.
+- Spotting outlier/disagreeing patients: Look at the bottom-center of your plot—there are a couple of very long blue (Basal) arrows stretching all the way horizontally into the grey (LumA) cloud, ending in a circle (o = miRNA). Similarly, several orange (Her2) arrows stretch far downward into the Basal and LumA regions. This visually confirms what you saw in plotIndiv(): for a handful of patients, one omic (especially miRNA) disagrees with the others and would misclassify them on its own, which is exactly why combining all three omics via WeightedVote makes the model stronger.
 
 ### Variable Plots
 Several graphical outputs are available to visualise and mine the associations between the selected variables.
 
-The best starting point to evaluate the correlation structure between variables is with the correlation circle plot, depicted in Figure 6. A majority of the miRNA variables are positively correlated with the first component while the mRNA variables seem to separate along this dimension. These first two components correlate highly with the selected variables from the proteomics dataset. From this, the correlation of each selected feature from all three datasets can be evaluated based on their proximity. 
+#### Circle Plot
+
+The best starting point to evaluate the correlation structure between variables is with the correlation circle plot. 
+
+Note that this is similar to the other circle graph we saw at the beginning, but this time, we represent variables, and there is no cutoff, so we might see dots inside the inner circle. 
 
 ```{r}
-#| label: plotVar
+#| label: plotVar circle plot
 plotVar(final.diablo.model, var.names = FALSE, 
         style = 'graphics', legend = TRUE,
         pch = c(16, 17, 15), cex = c(2,2,2), 
         col = c('darkorchid', 'brown1', 'lightgreen'))
 ```
+And if we want to check some variables names (maybe to detect isolated values):
 
-The circos plot is exclusive to integrative frameworks and represents the correlations between variables of different types, represented on the side quadrants. From Figure 7, it seems that the miRNA variables are almost entirely negatively correlated with the other two dataframes. The proteomics features are the opposite, such that they display primarily positive correlations while the mRNA variables are more mixed. Note that these correlations are above a value of 0.7 (cutoff = 0.7). All the interpretations made above are only relevant for features with very strong correlations.
+```{r}
+#| label: plotVar
+plotVar(final.diablo.model, var.names = TRUE, 
+        style = 'graphics', legend = TRUE,
+        pch = c(16, 17, 15), cex = c(2,2,2), 
+        col = c('darkorchid', 'brown1', 'lightgreen'))
+```
+*Analysis*
+A majority of the miRNA variables are positively correlated with the first component while the mRNA variables seem to separate along this dimension. These first two components correlate highly with the selected variables from the proteomics dataset. From this, the correlation of each selected feature from all three datasets can be evaluated based on their proximity. 
 
+Because plotVar() and the previous plotIndiv() use the exact same Component 1 (horizontal) and Component 2 (vertical) axes, we can mentally lay them right on top of each other to see which cancer subtype each cluster of variables belongs to:
+- Left side (Component 1 negative): This is where Basal patients sat in plotIndiv() → Variables on the far left are strongly expressed in Basal (and low in LumA).
+- Right side (Component 1 positive): This is where LumA patients sat → Variables on the far right are strongly expressed in LumA (and low in Basal).
+- Top (Component 2 positive): This is where Her2 patients sat → Variables at the very top are strongly expressed in Her2
+
+#### Circos plot
+
+The circos plot is exclusive to integrative frameworks and represents the correlations between variables of different types, represented on the side quadrants. Is one of the most popular plots in mixOmics because it shows three layers of information at once: your selected variables, how they correlate across different omics, and which cancer subtype expresses them the most.
 
 ```{r}
 #| label: circosPlot
 circosPlot(final.diablo.model, cutoff = 0.7, line = TRUE,
            color.blocks= c('darkorchid', 'brown1', 'lightgreen'),
-           color.cor = c("chocolate3","grey20"), size.labels = 1.5)
+           color.cor = c("chocolate3","grey20"), size.labels = 1.5,)
 ```
-Another visualisation of the correlations between the different types of variables is the relevance network, which is also built on the similarity matrix (as is the circos plot). Each colour represents a type of variable. Figure 8 shows this network which has a lower cutoff an Figure 7 (cutoff = 0.4). Two distinct clusters can be observed, though due to the density of the plot the relationships within the cluster are hard to determine. The interactive version of this plot would be useful here.
+ *Analysis - How to read the 3 layers*
+ - *Layer 1 - The colored Ring* -> Each little rectangle is one of the variables selected by your tuned list.keepX, grouped by omic (proteomics in green, miRNA in purple, mRNA in red).
+ - *Layer 2 — The Connecting Lines (Inside)*: These show correlations strictly between different omics (it does not draw lines between two mRNAs or two miRNAs).
+        - *Brown lines*: Strong positive correlation (when one goes up, the other goes up).
+        - *Dark grey lines*: Strong negative correlation (when one goes up, the other goes down).
+- *Layer 3 — The Jagged Lines*: Activated by line = TRUE. Each colored line (Basal = blue, Her2 = orange, LumA = grey) shows the average expression level of each variable in that cancer subtype. The further outward a line spikes, the higher that variable is expressed in that subtype.
 
+Notice Comp 1-2-3 in the top-left: Because the final model has 3 components, the plot is summarizing correlations across all 3 components combined.
+It seems that the miRNA variables are almost entirely negatively correlated with the other two dataframes. The proteomics features are the opposite, such that they display primarily positive correlations while the mRNA variables are more mixed. Note that these correlations are above a value of 0.7 (cutoff = 0.7). All the interpretations made above are only relevant for features with very strong correlations.
+
+- *miRNA* -> (Purple, right side): Notice the thick bundle of dark grey (negative) lines shooting out from the top-right miRNAs toward mRNA and proteomics. Biologically, this makes a lot of sense—miRNAs often act as repressors that silence mRNAs and reduce protein levels. Looking at the outer jagged lines right above those miRNAs, the blue (Basal) line sits furthest out, meaning those miRNAs are most highly expressed in Basal tumors.
+- *proteomics* -> (Green, top-left): Most of its links to mRNA are brown (positive)—which also makes biological sense (more mRNA generally leads to more protein).
+- *mRNA* -> (Red, bottom-left): Acts as the bridge in the middle, showing a mix of brown (positive) connections to proteomics and dark grey (negative) connections to miRNA
+
+*To go further*
+- *Trick 1* — Extract the exact numbers (since the names are tiny): The variable names inside the ring are almost impossible to read on a normal screen. The best trick in mixOmics is to save the plot to an object—it secretly returns the full similarity/correlation matrix so you can inspect the exact pairs in R:
+
+```{r}
+#cor_matrix <- circosPlot(final.diablo.model, cutoff = 0.7)
+```
+- *Trick 2* — Look at one component at a time: If Comp 1-2-3 feels too busy, you can add comp = 1 (or comp = 2) inside circosPlot() to see only the connections driving that specific component.
+- Important caveat: The correlations shown here are not raw Pearson correlations between two variables—they are DIABLO similarity scores calculated from the model's components
+
+
+  
+
+#### Relevance network
+Another visualisation of the correlations between the different types of variables is the relevance network, which is also built on the similarity matrix (as is the circos plot). Each colour represents a type of variable:
 
 ```{r}
 #| label: network
 network(final.diablo.model, blocks = c(1,2,3),
         color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
 ```
+This network which has a lower cutoff than the previous one (cutoff = 0.4). Two distinct clusters can be observed, though due to the density of the plot the relationships within the cluster are hard to determine. The interactive version of this plot would be useful here.
+
+Color Key (Top-left): Tells you the direction and strength of the lines—green lines are strong negative correlations (down to -0.93), and red lines are strong positive correlations (up to +0.93).
+
 The network can be saved in a .gml format to be input into the software Cytoscape, using the R package igraph. An example is shown directly below.
 
+```{r}
+#| label: igraph
+library(igraph)
+my.network = network(final.diablo.model, blocks = c(1,2,3),
+        color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
+write.graph(my.network$gR, file = "myNetwork.gml", format = "gml")
+```
+R's built-in network plotter is famously ugly for dense graphs. This exports the network (my.network$gR) into a .gml file that you can open in Cytoscape (a free, publication-grade network visualization tool) to drag nodes around, style them cleanly, and inspect pathways.
+
+*Some hints about this graph*
+- *Why are the bubbles so gigantic and overlapping?* -> In mixOmics, network() automatically scales each circle's size to fit the length of its text label. Long names like Caspase-7_cleavedD198 or HER2_pY1248 create massive bubbles that swallow their neighbors.
+
+#### Plot Loadings
+The function plotLoadings() visualises the loading weights of each selected variable on each component and each data set
+The colour indicates the class in which the variable has the maximum level of expression (contrib = 'max') using the median (method = 'median')
+
+For the 1st dimension:
+```{r}
+#| label: plotLoadings 1st
+plotLoadings(final.diablo.model, comp = 1, contrib = 'max', method = 'median')
+```
+For the 2nd dimension:
+```{r}
+#| label: plotLoadings 2nd
+plotLoadings(final.diablo.model, comp = 2, contrib = 'max', method = 'median')
+```
+For the 3rd dimension:
+```{r}
+#| label: plotLoadings 3rd
+plotLoadings(final.diablo.model, comp = 3, contrib = 'max', method = 'median')
+```
