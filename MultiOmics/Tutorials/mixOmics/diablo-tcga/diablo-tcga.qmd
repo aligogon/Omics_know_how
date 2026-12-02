@@ -551,18 +551,57 @@ R's built-in network plotter is famously ugly for dense graphs. This exports the
 The function plotLoadings() visualises the loading weights of each selected variable on each component and each data set
 The colour indicates the class in which the variable has the maximum level of expression (contrib = 'max') using the median (method = 'median')
 
+*How to read them*
+- Bar length (Importance): The longer the bar, the more important that variable is for separating the subtypes. The bars are ranked from most important at the bottom to least important at the top.
+- Bar direction (Left vs. Right): Negative values (pointing left) vs. positive values (pointing right) match the exact same directions you saw in plotIndiv().
+- Bar color: Shows which cancer subtype has the highest expression of that variable (Basal = blue, Her2 = orange, LumA = grey).
+
+
 For the 1st dimension:
 ```{r}
 #| label: plotLoadings 1st
 plotLoadings(final.diablo.model, comp = 1, contrib = 'max', method = 'median')
 ```
+*Analysis*
+- There is not a single orange (Her2) bar anywhere. Component 1 is a pure Basal (blue, left) vs. LumA (grey, right) battle.
+- *miRNA*: Every single selected miRNA is blue (Basal) and points left, led at the bottom by hsa-mir-17, hsa-mir-590, and hsa-mir-505. These miRNAs are all overexpressed in Basal tumors.
+- *mRNA*: A clean split—grey (LumA) genes pointing right (led by ZNF552 and KDM4B) vs. blue (Basal) genes pointing left (led by CCNA2).
+- *proteomics*: the two most important proteins at the bottom are ER-alpha and GATA3 (both grey / LumA, pointing strongly right), which are the classic defining markers of Luminal A (ER-positive) breast cancer. Pointing left for Basal are ASNS and Cyclin_B1
+
 For the 2nd dimension:
 ```{r}
 #| label: plotLoadings 2nd
 plotLoadings(final.diablo.model, comp = 2, contrib = 'max', method = 'median')
 ```
+*Analysis*
+- Now orange (Her2) takes center stage on the positive (right) side, confirming that Component 2's job is to isolate the Her2 subtype.
+- *proteomics*: The bottom three (most important) bars are all orange (Her2) pointing right—literally HER2, HER2_pY1248 (phosphorylated HER2), and EGFR_pY1068.
+- *mRNA*: Led at the bottom by TP53INP2 (orange / Her2, pointing right) contrasted against CDK18 (blue / Basal, pointing left).
+- *miRNA*: Driven mostly by hsa-mir-30a (grey / LumA, pointing strongly left) and hsa-mir-30c-2 (blue / Basal), with a small positive contribution from hsa-mir-192 for Her2 at the top
+
+We cpuld print the selected variables with selectVar(final.diablo.model, comp = 1)
+
 For the 3rd dimension:
 ```{r}
 #| label: plotLoadings 3rd
 plotLoadings(final.diablo.model, comp = 3, contrib = 'max', method = 'median')
 ```
+*Analysis*
+- Colors are highly mixed.
+- *mRNA*: Almost every single bar points left, and the colors are jumbled together: orange (Her2) (CTSS, SAMD9L, DOCK8), blue (Basal) (NCF4, C1orf162, HLA-H), and even grey (LumA) (DPYD) are all pulling in the exact same direction.
+- *miRNA*: The most important bars at the bottom also point left and alternate between orange (hsa-mir-142, hsa-mir-150) and blue (hsa-mir-155), while a few other blue miRNAs point right.
+-*proteomics*: proteomics: Dominated at the bottom by two massive blue (Basal) bars pointing left: Lck and Caspase-7_cleavedD198, with tiny blue bars (Dvl3, beta-Catenin) pointing right.
+
+- *Statistically*: Because orange, blue, and grey are all pulling in the same direction (left), Component 3 is not cleanly separating one cancer subtype from another. Components 1 and 2 already did that job.
+- *Biologically*: top left-pointing markers—Lck (a T-cell protein), HLA-H, CTSS, NCF4, hsa-mir-142, and hsa-mir-155. Almost all of them are classic immune cell / lymphocyte infiltration markers. That means Component 3 is picking up a real, shared biological signal across all three omics (how much immune infiltration a tumor has), which varies within both Basal and Her2 tumors rather than defining a single subtype.
+
+#### cimDiablo - Multi-omics Heatmap
+```{r}
+#| label: multi-omics heatmap
+cimDiablo(final.diablo.model)
+```
+
+The cimDIABLO() function is a clustered image map specifically implemented to represent the multi-omics molecular signature expression for each sample. cimDiablo() is a multi-omics heatmap. It takes all the features your model selected across miRNA, mRNA, and proteomics and displays their actual expression levels for every single patient at once.
+
+
+From Figure 10, the areas of homogeneous expression levels for a set of samples across a set of features can be determined. For instance, the Her2 samples were the only group to show extremely high levels of expression for a specific set of proteins (seen by the small, red block in the middle bottom of Figure 10). This indicates these features are fairly discriminating for this subtype.
