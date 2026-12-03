@@ -287,14 +287,15 @@ The function tune is run with 10-fold cross validation, but repeated only once. 
 test.keepX = list (mRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)), 
                    miRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)),
                    proteomics = c(5:9, seq(10, 18, 2), seq(20,30,5)))
-
-# run the feature selection tuning
-tune.TCGA = tune.block.splsda(X = data, Y = Y, ncomp = ncomp, 
-                              test.keepX = test.keepX, design = design,
-                              validation = 'Mfold', folds = 10, nrepeat = 1,
-                              dist = "centroids.dist")
 ```
-
+If we have run it before, the tune.TCGA might be saved, so next code is commented,, change it at convenience
+```{r}
+# run the feature selection tuning
+#tune.TCGA = tune.block.splsda(X = data, Y = Y, ncomp = ncomp, 
+#                              test.keepX = test.keepX, design = design,
+#                              validation = 'Mfold', folds = 10, nrepeat = 1,
+#                              dist = "centroids.dist")
+```
 *What is test.keepX?*
 It is a "menu" of candidate sizes for R to test. That code translates to testing: 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, and 30 features. Notice the grid is denser for small numbers (5 to 9) and takes bigger jumps later (20, 25, 30) to save time.
 *Why nrepeat = 1 here?*
@@ -310,9 +311,9 @@ There are three clear signs that you should adjust test.keepX:
 In order to save computational time for the tutorial, we can save RDS object in disk:
 
 ```{r}
-saveRDS(tune.TCGA, file = "./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
+#saveRDS(tune.TCGA, file = "./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
 # Next time, just load it in 1 second:
-# tune.TCGA <- readRDS("./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
+tune.TCGA <- readRDS("./MultiOmics/Tutorials/mixOmics/diablo-tcga/diablo-tcga_files/tune_TCGA.rds")
 ```
 
 The number of features to select on each component is returned in tune.TCGA$choice.keepX.
@@ -352,13 +353,13 @@ The selected variables can be extracted with the function selectVar(), for examp
 
 
 ```{r}
-#| label: Variable extraction
+#| label: Variable extraction mRNA
 selectVar(final.diablo.model, block = 'mRNA', comp = 1)$mRNA$name 
 
 ```
 If we wanna check for example the protein block: 
 ```{r}
-#| label: Variable extraction
+#| label: Variable extraction protein
 selectVar(final.diablo.model, block = 'proteomics', comp = 1)$proteomics$name 
 
 ```
@@ -683,11 +684,14 @@ predict.diablo = predict(final.diablo.model, newdata = data.test.TCGA)
 
 ```
 
-The confusion table compares the real subtypes with the predicted subtypes for a 2-component model, for the distance of interest. This model performs quite well as it makes only two errors:
-
+The confusion table compares the real subtypes with the predicted subtypes for a 2-component model, for the distance of interest. This model performs quite well as it makes only 4 errors:
 
 ```{r}
 confusion.mat = get.confusion_matrix(truth = breast.TCGA$data.test$subtype,
                      predicted = predict.diablo$WeightedVote$centroids.dist[,2])
 confusion.mat
+get.BER(confusion.mat)
 ```
+- Zero Basal vs. LumA mix-ups: Not a single Basal tumor was mistaken for LumA, and no LumA tumor was mistaken for Basal. This confirms how rock-solid Component 1 is.
+- 100% of Her2 patients were caught: Every single true Her2 patient (14/14) was correctly identified.
+- Why all 4 mistakes landed in Her2: Both of the misclassified Basal patients and both of the misclassified LumA patients were guessed as Her2. This ties directly back to everything you saw in the earlier plots: Her2 sits right in the middle between Basal and LumA on Component 1, and because proteomics was missing from the test set, the model didn't have access to its strongest Her2 markers (HER2 and HER2_pY1248 proteins) to double-check those 4 borderline cases.
